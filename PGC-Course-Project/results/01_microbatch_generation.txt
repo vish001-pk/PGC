@@ -1,0 +1,23 @@
+
+========================================
+ PIPELINE PARALLEL SCHEDULING PROJECT
+========================================
+
+Total Samples       : 64
+Microbatch Size     : 8
+Total Microbatches  : 8
+
+MICROBATCH DISTRIBUTION
+----------------------------------------
+Microbatch 1 : Samples 1 - 8
+Microbatch 2 : Samples 9 - 16
+Microbatch 3 : Samples 17 - 24
+Microbatch 4 : Samples 25 - 32
+Microbatch 5 : Samples 33 - 40
+Microbatch 6 : Samples 41 - 48
+Microbatch 7 : Samples 49 - 56
+Microbatch 8 : Samples 57 - 64
+
+========================================
+Microbatch generation completed!
+========================================

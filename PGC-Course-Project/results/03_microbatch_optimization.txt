@@ -1,0 +1,31 @@
+
+==============================================
+ MICROBATCH OPTIMIZATION EXPERIMENT
+==============================================
+
+Total Samples: 64
+Pipeline Stages: 3
+
+MICROBATCH PERFORMANCE COMPARISON
+--------------------------------------------------------------
+MB Size     Batches       Time          Throughput    Utilization   Idle Time
+--------------------------------------------------------------
+1           64            195.500       0.327         70.929        170.500
+2           32            199.000       0.322         69.682        181.000
+4           16            206.000       0.311         67.314        202.000
+8           8             220.000       0.291         63.030        244.000
+16          4             248.000       0.258         55.914        328.000
+32          2             304.000       0.211         45.614        496.000
+64          1             416.000       0.154         33.333        832.000
+
+==============================================
+ OPTIMIZATION RESULT
+==============================================
+Best Microbatch Size : 1
+Best Throughput      : 0.327 samples/unit
+Completion Time      : 195.500 units
+Utilization          : 70.929%
+
+CSV saved at: results\optimization_results.csv
+
+Optimization experiment completed!
