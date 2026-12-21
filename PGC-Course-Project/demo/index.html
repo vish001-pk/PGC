@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Lab — PGC course project</title>
+<style>
+:root{color-scheme:light;--ink:#142b3b;--muted:#526878;--teal:#007f83;--line:#d7e2e8;--bg:#f3f7fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#122b3b;color:white;padding:32px max(5vw,20px);border-bottom:4px solid #39b9b2}
+h1{font-size:clamp(26px,4vw,42px);line-height:1.15;margin:0 0 8px;letter-spacing:-.04em}header p{margin:0;color:#cadce5;max-width:850px}
+main{max-width:1250px;margin:auto;padding:25px}h2{font-size:19px;margin:0 0 12px;letter-spacing:-.02em}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:22px;box-shadow:0 2px 12px #17354b08;margin-bottom:18px}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:18px;align-items:end}
+label{font-size:13px;font-weight:650;color:#354f60;display:block}select{width:100%;border:1px solid #b6c8d4;background:#fff;border-radius:8px;padding:10px 12px;font:inherit;color:var(--ink);margin-top:6px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(135px,1fr));gap:12px;margin:18px 0}
+.metric{background:#fff;border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:9px;padding:14px}
+.metric span{display:block;font-size:13px;color:var(--muted)}.metric strong{display:block;font-size:clamp(20px,3vw,31px);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.tip{background:#e4f5f3;border-left:4px solid var(--teal);padding:13px 17px;border-radius:5px;margin:10px 0;color:#17494b}
+small,.muted{color:var(--muted)}canvas{width:100%;display:block}.timeline{overflow-x:auto}.timeline canvas{min-width:660px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:12px;background:#eef4f7;color:#385364}th:first-child,td:first-child{text-align:left}.table-scroll{overflow-x:auto}.selected{background:#e9f8f6;font-weight:650}.optimum{color:#007f83}
+button{font:inherit;background:#0b7378;color:white;padding:9px 16px;border:0;border-radius:7px;cursor:pointer;font-weight:600}button:hover{background:#095d62}button:focus-visible,select:focus-visible{outline:3px solid #33b9bd;outline-offset:2px}
+.heading-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.chart-grid .panel{min-width:0}footer{max-width:1250px;margin:0 auto;padding:0 25px 25px;font-size:13px;color:var(--muted)}
+@media(max-width:760px){main{padding:14px}.panel{padding:15px}.metrics{grid-template-columns:repeat(2,minmax(130px,1fr))}.controls,.chart-grid{grid-template-columns:1fr}.chart-grid{gap:0}}
+</style>
+</head>
+<body>
+<header><h1>Pipeline Scheduling Lab</h1><p>Explore microbatch size, scheduling overhead, and stage depth using the same deterministic scheduling model as the C++17 course project. All results use simulated time units.</p></header>
+<main>
+<section class="panel" aria-label="Experiment controls">
+  <h2>Experiment configuration</h2>
+  <div class="controls">
+    <label>Pipeline stages<select id="stages"><option>2</option><option selected>3</option><option>4</option></select></label>
+    <label>Microbatch size<select id="size"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option><option>32</option><option>64</option></select></label>
+    <label>Scheduling overhead per stage<select id="overhead"><option value="0.8" selected>0.8 time units (final experiment)</option><option value="0">0 time units (exploration)</option></select></label>
+  </div>
+  <p class="muted" style="margin:12px 0 0">Fixed workload: 64 samples. Per-sample stage costs: 2.0, 3.0, 1.5, 2.5. Each microbatch visits the selected stages in order.</p>
+</section>
+<div class="metrics" aria-live="polite">
+  <div class="metric"><span>Completion time · units</span><strong id="time">—</strong></div>
+  <div class="metric"><span>Throughput · samples/unit</span><strong id="throughput">—</strong></div>
+  <div class="metric"><span>Speedup vs own baseline</span><strong id="speedup">—</strong></div>
+  <div class="metric"><span>Pipeline utilization</span><strong id="utilization">—</strong></div>
+</div>
+<section class="panel"><div class="heading-row"><h2>Pipeline schedule</h2><small id="batch-count"></small></div><div class="timeline"><canvas id="schedule" height="210" role="img" aria-label="Gantt chart of microbatch start and finish times"></canvas></div><p class="muted" id="schedule-note"></p><p class="tip" id="best"></p></section>
+<div class="chart-grid">
+<section class="panel"><h2>Sequential vs pipelined</h2><canvas id="time-chart" height="225" role="img" aria-label="Bar chart of sequential time against pipeline time"></canvas></section>
+<section class="panel"><h2>Stage count and throughput</h2><canvas id="throughput-chart" height="225" role="img" aria-label="Line chart comparing throughput over seven microbatch sizes"></canvas></section>
+</div>
+<section class="panel"><div class="heading-row"><h2>All 21 stage and microbatch configurations</h2><button id="download" type="button">Export CSV</button></div>
+<p class="muted">Highlighted row: current selection. The optimum maximizes samples per simulated unit, not relative speedup.</p>
+<div class="table-scroll"><table><thead><tr><th>Stages</th><th>MB size</th><th>Batches</th><th>Sequential</th><th>Pipeline</th><th>Speedup</th><th>Throughput</th><th>Utilization</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main>
+<footer>PGC Course Project · Educational CPU-based simulation. This offline browser demo recalculates the model in JavaScript; it does not launch the C++ executable or use a GPU.</footer>
+<script>
+"use strict";
+// MODEL START
+const SIZES=[1,2,4,8,16,32,64], N=64, COSTS=[2,3,1.5,2.5];
+function simulate(stages,size,overhead){
+ const available=Array(stages).fill(0),schedule=[];
+ let sequential=0;
+ for(let batch=0;batch<Math.ceil(N/size);batch++){
+   const samples=Math.min(size,N-batch*size); let previous=0;
+   for(let stage=0;stage<stages;stage++){
+     const duration=COSTS[stage]*samples+overhead;
+     const start=Math.max(available[stage],previous),finish=start+duration;
+     available[stage]=finish;previous=finish;sequential+=duration;
+     schedule.push({batch:batch+1,stage:stage+1,start,finish});
+   }
+ }
+ const time=available[stages-1];
+ return {stages,size,batches:Math.ceil(N/size),sequential,time,speedup:sequential/time,throughput:N/time,utilization:100*sequential/(stages*time),schedule};
+}
+function allResults(overhead){return [2,3,4].flatMap(stages=>SIZES.map(size=>simulate(stages,size,overhead)))}
+// MODEL END
+const $=id=>document.getElementById(id);
+const fmt=(n,d=3)=>n.toFixed(d);
+const colors=["#0072b2","#e69f00","#009e73","#cc79a7","#56b4e9","#d55e00","#5b588a","#6a994e"];
+const stageColors={2:"#0072b2",3:"#d55e00",4:"#009e73"};
+let currentRows=[];
+function canvasSetup(id,height){
+ const canvas=$(id),w=Math.max(310,canvas.clientWidth),ratio=window.devicePixelRatio||1;
+ canvas.style.height=height+"px";canvas.width=w*ratio;canvas.height=height*ratio;
+ const c=canvas.getContext("2d");c.scale(ratio,ratio);c.font="12px system-ui";c.textBaseline="middle";
+ return {c,w,h:height}
+}
+function drawSchedule(r){
+ const {c,w,h}=canvasSetup("schedule",r.stages*43+66),left=61,right=12,top=21,inner=w-left-right;
+ c.fillStyle="#eef4f7";c.fillRect(left,top,inner,r.stages*43);
+ for(let i=0;i<=5;i++){
+   const x=left+inner*i/5;c.strokeStyle="#c9d9e1";c.beginPath();c.moveTo(x,top);c.lineTo(x,top+r.stages*43);c.stroke();
+   c.fillStyle="#526878";c.textAlign=i===5?"right":i===0?"left":"center";c.fillText(fmt(r.time*i/5,1),x,top+r.stages*43+17);
+ }
+ c.textAlign="left";c.fillStyle="#354f60";
+ for(let n=1;n<=r.stages;n++)c.fillText("Stage "+n,2,top+(n-1)*43+19);
+ for(const b of r.schedule){
+   const x=left+inner*b.start/r.time,y=top+(b.stage-1)*43+5,bw=inner*(b.finish-b.start)/r.time;
+   c.fillStyle=colors[(b.batch-1)%colors.length];c.fillRect(x,y,Math.max(.8,bw-1),32);
+   if(bw>23){c.fillStyle="#fff";c.textAlign="center";c.fillText(b.batch,x+bw/2,y+16);}
+ }
+ c.textAlign="center";c.fillStyle="#526878";c.fillText("Simulated time units",left+inner/2,h-10);
+}
+function drawBars(r){
+ const {c,w,h}=canvasSetup("time-chart",225),left=90,usable=w-left-14,top=43;
+ c.textAlign="left";
+ const items=[["Sequential",r.sequential,"#6b8091"],["Pipeline",r.time,"#007f83"]];
+ items.forEach(([name,value,color],i)=>{
+   let y=top+i*76;c.fillStyle="#354f60";c.fillText(name,1,y+19);
+   c.fillStyle="#edf3f6";c.fillRect(left,y,usable,38);
+   c.fillStyle=color;c.fillRect(left,y,usable*value/r.sequential,38);
+   c.fillStyle="#fff";c.textAlign="left";c.fillText(fmt(value,1),left+8,y+19);
+ });
+ c.fillStyle="#526878";c.fillText("Simulated units (lower is better)",1,h-16);
+}
+function drawThroughput(rows,selected){
+ const {c,w,h}=canvasSetup("throughput-chart",225),left=42,right=15,top=23,bottom=49,iw=w-left-right,ih=h-top-bottom;
+ const ymax=Math.ceil(Math.max(...rows.map(r=>r.throughput))*10)/10;
+ const xp=i=>left+iw*i/6,yp=y=>top+ih*(1-y/ymax);
+ c.textAlign="right";c.strokeStyle="#d7e2e8";
+ for(let i=0;i<=4;i++){let v=ymax*i/4,y=yp(v);c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.fillStyle="#526878";c.fillText(v.toFixed(2),left-6,y);}
+ for(let i=0;i<SIZES.length;i++){c.textAlign="center";c.fillStyle="#526878";c.fillText(SIZES[i],xp(i),h-bottom+14)}
+ for(let s of [2,3,4]){
+   let rs=rows.filter(r=>r.stages===s);c.strokeStyle=stageColors[s];c.lineWidth=s===selected.stages?2.8:1.6;c.beginPath();
+   rs.forEach((r,i)=>i===0?c.moveTo(xp(i),yp(r.throughput)):c.lineTo(xp(i),yp(r.throughput)));c.stroke();
+   rs.forEach((r,i)=>{c.beginPath();c.fillStyle=stageColors[s];c.arc(xp(i),yp(r.throughput),s===selected.stages&&r.size===selected.size?5:3,0,Math.PI*2);c.fill()});
+ }
+ c.textAlign="left";[2,3,4].forEach((s,i)=>{let x=left+i*(iw/3);c.fillStyle=stageColors[s];c.fillRect(x,h-9,9,3);c.fillStyle="#354f60";c.fillText(s+" stages",x+13,h-8)});
+}
+function refresh(){
+ const stages=Number($("stages").value),size=Number($("size").value),overhead=Number($("overhead").value),r=simulate(stages,size,overhead);
+ currentRows=allResults(overhead);const best=currentRows.reduce((a,b)=>a.throughput>b.throughput?a:b);
+ $("time").textContent=fmt(r.time);$("throughput").textContent=fmt(r.throughput);$("speedup").textContent=fmt(r.speedup)+"×";$("utilization").textContent=fmt(r.utilization)+"%";
+ $("batch-count").textContent=r.batches+" microbatches · "+r.stages+" stages";
+ $("schedule-note").textContent="Each colored block is a microbatch. Blank space on a stage represents idle time; labels identify batch numbers when space permits.";
+ $("best").textContent="Best throughput across the 21 configurations: "+best.stages+" stages, microbatch size "+best.size+", "+fmt(best.time,1)+" time units, "+fmt(best.throughput)+" samples/unit.";
+ $("rows").replaceChildren(...currentRows.map(x=>{let tr=document.createElement("tr");if(x.size===size&&x.stages===stages)tr.className="selected";
+ if(x===best)tr.classList.add("optimum");
+ [x.stages,x.size,x.batches,fmt(x.sequential,1),fmt(x.time,1),fmt(x.speedup)+"×",fmt(x.throughput),fmt(x.utilization)+"%"].forEach(v=>{let td=document.createElement("td");td.textContent=v;tr.append(td)});return tr;}));
+ drawSchedule(r);drawBars(r);drawThroughput(currentRows,r);
+}
+for(const id of ["stages","size","overhead"])$(id).addEventListener("change",refresh);
+$("download").addEventListener("click",()=>{const csv="Stages,MicrobatchSize,Microbatches,SequentialTime,PipelineTime,Speedup,Throughput,Utilization\n"+currentRows.map(r=>[r.stages,r.size,r.batches,r.sequential,r.time,r.speedup,r.throughput,r.utilization].join(",")).join("\n")+"\n";let url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));let a=document.createElement("a");a.href=url;a.download="stage_comparison_demo.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+let resizeTimer;window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refresh,120)});
+refresh();
+</script>
+</body>
+</html>
