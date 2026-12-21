@@ -13,6 +13,7 @@ Consolidated snapshots of lab repositories. Existing repositories retain their o
 | [Experiment-7](./Experiment-7/) | [PGC-Exp-7](https://github.com/vish001-pk/PGC-Exp-7) |
 | [Experiment-8](./Experiment-8/) | [PGC-Exp-8](https://github.com/vish001-pk/PGC-Exp-8) |
 | [Lab-Evaluation](./Lab-Evaluation/) | [lab-evaluation-mpi-statistics](https://github.com/vish001-pk/lab-evaluation-mpi-statistics) |
+| [Evaluation-2](./Evaluation-2/) | [PGC-Eval-2-CUDA-Grayscale](https://github.com/Sandesh-Tonni/PGC-Eval-2-CUDA-Grayscale) |
 
 
 Each folder includes source repository and commit information. Source repositories and their original upstream attribution are retained.
