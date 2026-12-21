@@ -16,3 +16,14 @@ Consolidated snapshots of lab repositories. Existing repositories retain their o
 
 
 Each folder includes source repository and commit information. Source repositories and their original upstream attribution are retained.
+
+
+## Course project
+
+[**Pipeline-Parallel Scheduling and Microbatch Optimization**](./PGC-Course-Project/)
+
+A C++17 simulation of pipeline scheduling, microbatch size and stage count, including all five development-stage programs, verified CSVs, performance charts, original execution screenshots, the review presentation, technical report and an interactive offline visualization.
+
+- [Project README and results](./PGC-Course-Project/README.md)
+- [Offline interactive simulator](./PGC-Course-Project/demo/index.html)
+- [Final C++ source](./PGC-Course-Project/src/main.cpp)
